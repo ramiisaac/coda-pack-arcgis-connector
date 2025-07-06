@@ -1,0 +1,14 @@
+# Node modules
+node_modules/
+
+# Build output
+dist/
+build/
+
+# Coverage reports
+coverage/
+
+# IDE and editor folders
+.idea/
+.vscode/
+.DS_Store 
