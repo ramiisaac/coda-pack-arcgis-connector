@@ -372,16 +372,18 @@ pack.addFormula({
       };
 
       try {
-        const rangeResponse = await request(url, options);
-        const rangeCount = rangeResponse.count || 0;
-
-        // Get total count for percentage calculation
         const totalOptions = { ...options };
         totalOptions.params = {
           ...totalOptions.params,
           where: '1=1',
         };
-        const totalResponse = await request(url, totalOptions);
+
+        const [rangeResponse, totalResponse] = await Promise.all([
+          request(url, options),
+          request(url, totalOptions),
+        ]);
+
+        const rangeCount = rangeResponse.count || 0;
         const totalCount = totalResponse.count || 1;
 
         const result = {
