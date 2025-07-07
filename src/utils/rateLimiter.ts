@@ -20,16 +20,26 @@ export class RateLimiter {
   /**
    * Adds a function to the queue for execution.
    * @param fn - The function to execute.
+   * @returns Promise that resolves with the function's return value.
    */
-  add(fn: () => Promise<void>) {
-    this.queue.push(fn);
-    this.next();
+  add<T>(fn: () => Promise<T>): Promise<T> {
+    return new Promise((resolve, reject) => {
+      this.queue.push(async () => {
+        try {
+          const result = await fn();
+          resolve(result);
+        } catch (error) {
+          reject(error);
+        }
+      });
+      this.next();
+    });
   }
 
   /**
    * Executes the next function in the queue if rate allows.
    */
-  private async next() {
+  private async next(): Promise<void> {
     if (this.queue.length === 0 || this.activeCount >= this.maxConcurrency) {
       return;
     }

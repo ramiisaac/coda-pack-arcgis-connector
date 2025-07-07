@@ -5,12 +5,14 @@ describe('RateLimiter', () => {
     const rateLimiter = new RateLimiter(2); // 2 requests per second
     const mockFn = jest.fn().mockResolvedValue(true);
 
-    rateLimiter.add(mockFn);
-    rateLimiter.add(mockFn);
-    rateLimiter.add(mockFn);
+    const promises = [
+      rateLimiter.add(mockFn),
+      rateLimiter.add(mockFn),
+      rateLimiter.add(mockFn),
+    ];
 
     // Wait for all requests to be processed
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await Promise.all(promises);
 
     expect(mockFn).toHaveBeenCalledTimes(3);
   });
@@ -20,10 +22,11 @@ describe('RateLimiter', () => {
     const error = new Error('Test Error');
     const mockFn = jest.fn().mockRejectedValue(error);
 
-    rateLimiter.add(mockFn);
-
-    // Wait for the request to be processed
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+    try {
+      await rateLimiter.add(mockFn);
+    } catch (err) {
+      expect(err).toBe(error);
+    }
 
     expect(mockFn).toHaveBeenCalledTimes(1);
   });

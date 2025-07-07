@@ -1,6 +1,5 @@
 import * as coda from '@codahq/packs-sdk';
-import { discoverServices, fetchFeatures } from '../src/discovery';
-import { Service, ServiceFeature } from '../src/types';
+import { discoverServices } from '../src/discovery';
 
 const mockFetcher = {
   fetch: jest.fn(),

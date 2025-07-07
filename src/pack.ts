@@ -1,11 +1,7 @@
 import * as coda from '@codahq/packs-sdk';
 import { IRequestOptions, request } from '@esri/arcgis-rest-request';
 import { discoverServices } from './discovery';
-import {
-  FeatureServiceSchema,
-  GenericServiceFeatureSchema,
-  ownershipLookupSchema,
-} from './schema';
+import { FeatureServiceSchema, GenericServiceFeatureSchema } from './schema';
 import { Service, ServiceFeature, ArcGISFeature } from './types';
 import { Cache } from './utils/cache';
 import { RateLimiter } from './utils/rateLimiter';
@@ -34,15 +30,24 @@ pack.addSyncTable({
   formula: {
     name: 'SyncAvailableServices',
     description: 'Syncs the list of available ArcGIS services.',
-    parameters: [],
+    parameters: [
+      coda.makeParameter({
+        type: coda.ParameterType.String,
+        name: 'baseUrl',
+        description: 'Base URL of the ArcGIS REST Services Directory.',
+        optional: true,
+        examples: [
+          'https://services6.arcgis.com/z6WYi9VRHfgwgtyW/ArcGIS/rest/services',
+        ],
+      }),
+    ],
     execute: async function (
-      params: [],
+      [
+        baseUrl = 'https://services6.arcgis.com/z6WYi9VRHfgwgtyW/ArcGIS/rest/services',
+      ],
       context: coda.ExecutionContext,
     ): Promise<{ result: Service[] }> {
-      const services = await discoverServices(
-        context,
-        'https://services6.arcgis.com/z6WYi9VRHfgwgtyW/ArcGIS/rest/services/Parcels_2024_WGS84/FeatureServer',
-      );
+      const services = await discoverServices(context, baseUrl);
       return { result: services };
     },
   },
@@ -81,7 +86,7 @@ pack.addFormula({
   items: GenericServiceFeatureSchema,
   execute: async function (
     [serviceUrl, fields = '*', where = '1=1'],
-    context: coda.ExecutionContext,
+    _context: coda.ExecutionContext,
   ): Promise<ServiceFeature[]> {
     return rateLimiter.add(async () => {
       const cacheKey = `query_features:${serviceUrl}:${fields}:${where}`;
@@ -124,23 +129,32 @@ pack.addFormula({
 
         cache.set(cacheKey, features);
         return features;
-      } catch (error: any) {
-        if (error.response && error.response.status && error.response.data) {
-          const errorData = error.response.data;
-          if (errorData.error && errorData.error.message) {
+      } catch (error: unknown) {
+        const err = error as Error & {
+          response?: {
+            status?: number;
+            data?: {
+              error?: {
+                message?: string;
+              };
+            };
+          };
+        };
+
+        if (err.response?.status && err.response?.data) {
+          const errorData = err.response.data;
+          if (errorData.error?.message) {
             throw new coda.UserVisibleError(
               `ArcGIS API Error: ${errorData.error.message}`,
             );
           } else {
             throw new coda.UserVisibleError(
-              `HTTP Error ${error.response.status}: ${JSON.stringify(
-                errorData,
-              )}`,
+              `HTTP Error ${err.response.status}: ${JSON.stringify(errorData)}`,
             );
           }
         } else {
           throw new coda.UserVisibleError(
-            `Error querying features: ${error.message || error}`,
+            `Error querying features: ${err.message || String(error)}`,
           );
         }
       }
@@ -162,6 +176,15 @@ pack.addFormula({
       description: 'Name of the owner to search for.',
       examples: ['John Doe'],
     }),
+    coda.makeParameter({
+      type: coda.ParameterType.String,
+      name: 'serviceUrl',
+      description: 'URL of the ArcGIS property service.',
+      optional: true,
+      examples: [
+        'https://services6.arcgis.com/z6WYi9VRHfgwgtyW/ArcGIS/rest/services/Parcels_2024_WGS84/FeatureServer/0',
+      ],
+    }),
   ],
   resultType: coda.ValueType.Array,
   items: {
@@ -174,18 +197,26 @@ pack.addFormula({
     },
   },
   execute: async function (
-    [ownerName],
-    context: coda.ExecutionContext,
-  ): Promise<any[]> {
+    [
+      ownerName,
+      serviceUrl = 'https://services6.arcgis.com/z6WYi9VRHfgwgtyW/ArcGIS/rest/services/Parcels_2024_WGS84/FeatureServer/0',
+    ],
+    _context: coda.ExecutionContext,
+  ): Promise<
+    Array<{
+      PropertyID: string;
+      Address: string;
+      Owner: string;
+      TaxInfo: string;
+    }>
+  > {
     return rateLimiter.add(async () => {
-      const cacheKey = `ownership_lookup:${ownerName}`;
+      const cacheKey = `ownership_lookup:${ownerName}:${serviceUrl}`;
       const cachedResult = cache.get(cacheKey);
       if (cachedResult) {
         return cachedResult;
       }
 
-      const serviceUrl =
-        'https://services6.arcgis.com/z6WYi9VRHfgwgtyW/ArcGIS/rest/services/Parcels_2024_WGS84/FeatureServer/0';
       const url = `${serviceUrl}/query`;
       const whereClause = `OWNER_NAME LIKE '%${ownerName}%'`;
       const options: IRequestOptions = {
@@ -208,7 +239,16 @@ pack.addFormula({
           throw new coda.UserVisibleError('No ownership records found.');
         }
 
-        const result = response.features.map((feature: any) => ({
+        interface OwnershipFeature {
+          attributes: {
+            PROPERTY_ID: string;
+            ADDRESS: string;
+            OWNER_NAME: string;
+            TAX_INFO: string;
+          };
+        }
+
+        const result = response.features.map((feature: OwnershipFeature) => ({
           PropertyID: feature.attributes.PROPERTY_ID,
           Address: feature.attributes.ADDRESS,
           Owner: feature.attributes.OWNER_NAME,
@@ -217,23 +257,32 @@ pack.addFormula({
 
         cache.set(cacheKey, result);
         return result;
-      } catch (error: any) {
-        if (error.response && error.response.status && error.response.data) {
-          const errorData = error.response.data;
-          if (errorData.error && errorData.error.message) {
+      } catch (error: unknown) {
+        const err = error as Error & {
+          response?: {
+            status?: number;
+            data?: {
+              error?: {
+                message?: string;
+              };
+            };
+          };
+        };
+
+        if (err.response?.status && err.response?.data) {
+          const errorData = err.response.data;
+          if (errorData.error?.message) {
             throw new coda.UserVisibleError(
               `ArcGIS API Error: ${errorData.error.message}`,
             );
           } else {
             throw new coda.UserVisibleError(
-              `HTTP Error ${error.response.status}: ${JSON.stringify(
-                errorData,
-              )}`,
+              `HTTP Error ${err.response.status}: ${JSON.stringify(errorData)}`,
             );
           }
         } else {
           throw new coda.UserVisibleError(
-            `Error performing ownership lookup: ${error.message || error}`,
+            `Error performing ownership lookup: ${err.message || String(error)}`,
           );
         }
       }
