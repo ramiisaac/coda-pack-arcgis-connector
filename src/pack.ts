@@ -1,10 +1,15 @@
 import * as coda from '@codahq/packs-sdk';
 import { IRequestOptions, request } from '@esri/arcgis-rest-request';
 import { discoverServices } from './discovery';
-import { FeatureServiceSchema, GenericServiceFeatureSchema } from './schema';
+import {
+  FeatureServiceSchema,
+  GenericServiceFeatureSchema,
+  rangeAnalysisSchema,
+} from './schema';
 import { Service, ServiceFeature, ArcGISFeature } from './types';
 import { Cache } from './utils/cache';
 import { RateLimiter } from './utils/rateLimiter';
+import { SpatialOperations } from './spatial';
 
 export const pack = coda.newPack();
 
@@ -287,6 +292,186 @@ pack.addFormula({
         }
       }
     });
+  },
+});
+
+/**
+ * Formula: RangeAnalysis
+ * Description: Analyze the range of a numeric field in a service.
+ */
+pack.addFormula({
+  name: 'RangeAnalysis',
+  description: 'Analyze the range of a numeric field in a service.',
+  parameters: [
+    coda.makeParameter({
+      type: coda.ParameterType.String,
+      name: 'serviceUrl',
+      description: 'The REST URL of the ArcGIS service.',
+      examples: ['https://.../FeatureServer/0'],
+    }),
+    coda.makeParameter({
+      type: coda.ParameterType.String,
+      name: 'fieldName',
+      description: 'Name of the numeric field to analyze.',
+      examples: ['AREA', 'POPULATION'],
+    }),
+    coda.makeParameter({
+      type: coda.ParameterType.Number,
+      name: 'minValue',
+      description: 'Minimum value for the range.',
+      examples: [0],
+    }),
+    coda.makeParameter({
+      type: coda.ParameterType.Number,
+      name: 'maxValue',
+      description: 'Maximum value for the range.',
+      examples: [1000],
+    }),
+  ],
+  resultType: coda.ValueType.Object,
+  schema: rangeAnalysisSchema,
+  execute: async function (
+    [serviceUrl, fieldName, minValue, maxValue],
+    _context: coda.ExecutionContext,
+  ): Promise<{
+    rangeMin: number;
+    rangeMax: number;
+    count: number;
+    percentage: number;
+  }> {
+    return rateLimiter.add(async () => {
+      const cacheKey = `range_analysis:${serviceUrl}:${fieldName}:${minValue}:${maxValue}`;
+      const cachedResult = cache.get(cacheKey);
+      if (cachedResult && cachedResult.length > 0) {
+        // Return the first result from cache if it's a range analysis result
+        const result = cachedResult[0] as unknown as {
+          rangeMin: number;
+          rangeMax: number;
+          count: number;
+          percentage: number;
+        };
+        return result;
+      }
+
+      // Query for features in the range
+      const url = `${serviceUrl}/query`;
+      const whereClause = `${fieldName} >= ${minValue} AND ${fieldName} <= ${maxValue}`;
+      const options: IRequestOptions = {
+        httpMethod: 'GET',
+        url,
+        params: {
+          f: 'json',
+          where: whereClause,
+          outFields: fieldName,
+          returnGeometry: 'false',
+          returnCountOnly: 'true',
+        },
+        headers: {
+          'User-Agent': 'CodaPack/1.0',
+        },
+      };
+
+      try {
+        const rangeResponse = await request(url, options);
+        const rangeCount = rangeResponse.count || 0;
+
+        // Get total count for percentage calculation
+        const totalOptions = { ...options };
+        totalOptions.params = {
+          ...totalOptions.params,
+          where: '1=1',
+        };
+        const totalResponse = await request(url, totalOptions);
+        const totalCount = totalResponse.count || 1;
+
+        const result = {
+          rangeMin: minValue,
+          rangeMax: maxValue,
+          count: rangeCount,
+          percentage: (rangeCount / totalCount) * 100,
+        };
+
+        // Cache the result by converting to the expected format
+        cache.set(cacheKey, [result as unknown as ServiceFeature]);
+        return result;
+      } catch (error: unknown) {
+        const err = error as Error;
+        throw new coda.UserVisibleError(
+          `Error performing range analysis: ${err.message || String(error)}`,
+        );
+      }
+    });
+  },
+});
+
+/**
+ * Formula: CalculateDistance
+ * Description: Calculate distance between two geographic points.
+ */
+pack.addFormula({
+  name: 'CalculateDistance',
+  description: 'Calculate distance between two geographic points in miles.',
+  parameters: [
+    coda.makeParameter({
+      type: coda.ParameterType.Number,
+      name: 'lat1',
+      description: 'Latitude of the first point.',
+      examples: [47.6062],
+    }),
+    coda.makeParameter({
+      type: coda.ParameterType.Number,
+      name: 'lon1',
+      description: 'Longitude of the first point.',
+      examples: [-122.3321],
+    }),
+    coda.makeParameter({
+      type: coda.ParameterType.Number,
+      name: 'lat2',
+      description: 'Latitude of the second point.',
+      examples: [40.7128],
+    }),
+    coda.makeParameter({
+      type: coda.ParameterType.Number,
+      name: 'lon2',
+      description: 'Longitude of the second point.',
+      examples: [-74.006],
+    }),
+  ],
+  resultType: coda.ValueType.Number,
+  execute: async function ([lat1, lon1, lat2, lon2]): Promise<number> {
+    const point1 = { latitude: lat1, longitude: lon1 };
+    const point2 = { latitude: lat2, longitude: lon2 };
+    return SpatialOperations.calculateDistance(point1, point2);
+  },
+});
+
+/**
+ * Formula: ListAllArcGISServices
+ * Description: List all discovered ArcGIS services from the base URL.
+ */
+pack.addFormula({
+  name: 'ListAllArcGISServices',
+  description: 'List all discovered ArcGIS services from the base URL.',
+  parameters: [
+    coda.makeParameter({
+      type: coda.ParameterType.String,
+      name: 'baseUrl',
+      description: 'Base URL of the ArcGIS REST Services Directory.',
+      optional: true,
+      examples: [
+        'https://services6.arcgis.com/z6WYi9VRHfgwgtyW/ArcGIS/rest/services',
+      ],
+    }),
+  ],
+  resultType: coda.ValueType.Array,
+  items: FeatureServiceSchema,
+  execute: async function (
+    [
+      baseUrl = 'https://services6.arcgis.com/z6WYi9VRHfgwgtyW/ArcGIS/rest/services',
+    ],
+    context: coda.ExecutionContext,
+  ): Promise<Service[]> {
+    return await discoverServices(context, baseUrl);
   },
 });
 
