@@ -22,11 +22,7 @@ describe('RateLimiter', () => {
     const error = new Error('Test Error');
     const mockFn = jest.fn().mockRejectedValue(error);
 
-    try {
-      await rateLimiter.add(mockFn);
-    } catch (err) {
-      expect(err).toBe(error);
-    }
+    await expect(rateLimiter.add(mockFn)).rejects.toBe(error);
 
     expect(mockFn).toHaveBeenCalledTimes(1);
   });
