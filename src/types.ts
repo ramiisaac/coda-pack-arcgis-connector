@@ -35,7 +35,7 @@ export interface RawService {
  * Represents a Feature from ArcGIS
  */
 export interface ArcGISFeature extends Feature {
-  attributes: any;
+  attributes: Record<string, unknown>;
   geometry: Geometry;
 }
 

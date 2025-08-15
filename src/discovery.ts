@@ -51,21 +51,32 @@ export async function discoverServices(
 
     cache.set(cacheKey, services);
     return services;
-  } catch (error: any) {
-    if (error.response && error.response.status && error.response.data) {
-      const errorData = error.response.data;
-      if (errorData.error && errorData.error.message) {
+  } catch (error: unknown) {
+    const err = error as Error & {
+      response?: {
+        status?: number;
+        data?: {
+          error?: {
+            message?: string;
+          };
+        };
+      };
+    };
+
+    if (err.response?.status && err.response?.data) {
+      const errorData = err.response.data;
+      if (errorData.error?.message) {
         throw new coda.UserVisibleError(
           `ArcGIS API Error: ${errorData.error.message}`,
         );
       } else {
         throw new coda.UserVisibleError(
-          `HTTP Error ${error.response.status}: ${JSON.stringify(errorData)}`,
+          `HTTP Error ${err.response.status}: ${JSON.stringify(errorData)}`,
         );
       }
     } else {
       throw new coda.UserVisibleError(
-        `Error discovering services: ${error.message || error}`,
+        `Error discovering services: ${err.message || String(error)}`,
       );
     }
   }
@@ -132,21 +143,32 @@ export async function fetchFeatures(
 
     cache.set(cacheKey, features);
     return features;
-  } catch (error: any) {
-    if (error.response && error.response.status && error.response.data) {
-      const errorData = error.response.data;
-      if (errorData.error && errorData.error.message) {
+  } catch (error: unknown) {
+    const err = error as Error & {
+      response?: {
+        status?: number;
+        data?: {
+          error?: {
+            message?: string;
+          };
+        };
+      };
+    };
+
+    if (err.response?.status && err.response?.data) {
+      const errorData = err.response.data;
+      if (errorData.error?.message) {
         throw new coda.UserVisibleError(
           `ArcGIS API Error: ${errorData.error.message}`,
         );
       } else {
         throw new coda.UserVisibleError(
-          `HTTP Error ${error.response.status}: ${JSON.stringify(errorData)}`,
+          `HTTP Error ${err.response.status}: ${JSON.stringify(errorData)}`,
         );
       }
     } else {
       throw new coda.UserVisibleError(
-        `Error fetching features: ${error.message || error}`,
+        `Error fetching features: ${err.message || String(error)}`,
       );
     }
   }
@@ -207,7 +229,7 @@ export async function createDynamicSyncTables(
         },
         getSchema: async function (
           context: coda.ExecutionContext,
-          formulaContext: any,
+          formulaContext: { sync: { serviceUrl: string } },
         ) {
           const serviceUrl = formulaContext.sync.serviceUrl;
           const metadataUrl = `${serviceUrl}?f=json`;
@@ -228,8 +250,14 @@ export async function createDynamicSyncTables(
               );
             }
 
+            interface FieldDefinition {
+              type: string;
+              name: string;
+              alias?: string;
+            }
+
             const properties: { [key: string]: coda.Schema } = {};
-            response.fields.forEach((field: any) => {
+            response.fields.forEach((field: FieldDefinition) => {
               let fieldType: coda.ValueType;
               switch (field.type) {
                 case 'esriFieldTypeOID':
@@ -261,9 +289,10 @@ export async function createDynamicSyncTables(
               displayProperty: response.displayField || 'OBJECTID',
               idProperty: 'OBJECTID',
             });
-          } catch (error: any) {
+          } catch (error: unknown) {
+            const err = error as Error;
             throw new coda.UserVisibleError(
-              `Error fetching service metadata: ${error.message || error}`,
+              `Error fetching service metadata: ${err.message || String(error)}`,
             );
           }
         },
