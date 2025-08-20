@@ -1,17 +1,34 @@
 {
   "compilerOptions": {
-    "target": "es2018",
-    "module": "esnext",
-    "lib": ["es2018"],
+    "target": "ES2020",
+    "module": "commonjs",
+    "lib": ["es2020"],
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "outDir": "./dist",
     "rootDir": "./src",
+    "moduleResolution": "node",
+    "resolveJsonModule": true,
     "declaration": true,
-    "resolveJsonModule": true
+    "sourceMap": true,
+    "noImplicitReturns": true,
+    "allowJs": false,
+    "checkJs": false
   },
   "include": ["src/**/*"],
-  "exclude": ["node_modules", "dist"]
+  "exclude": [
+    "node_modules/",
+    "dist",
+    "build",
+    "**/*.config.js",
+    ".gitignore",
+    ".prettierrc",
+    "eslint.config.js",
+    ".cursorignore",
+    ".coda.json",
+    "package.json",
+    "tsconfig.json"
+  ]
 }
