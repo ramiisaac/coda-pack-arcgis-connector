@@ -91,7 +91,6 @@ pack.addFormula({
   items: GenericServiceFeatureSchema,
   execute: async function (
     [serviceUrl, fields = '*', where = '1=1'],
-    _context: coda.ExecutionContext,
   ): Promise<ServiceFeature[]> {
     return rateLimiter.add(async () => {
       const cacheKey = `query_features:${serviceUrl}:${fields}:${where}`;
@@ -206,7 +205,6 @@ pack.addFormula({
       ownerName,
       serviceUrl = 'https://services6.arcgis.com/z6WYi9VRHfgwgtyW/ArcGIS/rest/services/Parcels_2024_WGS84/FeatureServer/0',
     ],
-    _context: coda.ExecutionContext,
   ): Promise<
     Array<{
       PropertyID: string;
@@ -332,7 +330,6 @@ pack.addFormula({
   schema: rangeAnalysisSchema,
   execute: async function (
     [serviceUrl, fieldName, minValue, maxValue],
-    _context: coda.ExecutionContext,
   ): Promise<{
     rangeMin: number;
     rangeMax: number;
