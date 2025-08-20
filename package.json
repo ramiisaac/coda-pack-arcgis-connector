@@ -26,8 +26,8 @@
     "typescript": "^5.3.3"
   },
   "main": "dist/pack.js",
-  "name": "coda-asd-i",
-  "description": "A Coda Pack for ArcGIS Services Directory integration with spatial data analysis and discovery capabilities",
+  "name": "coda-arcgis",
+  "description": "Basic ArcGIS REST Services integration for Coda - Core functionality for geographic data access and spatial analysis",
   "author": "Rami Isaac <https://github.com/ramiisaac>",
   "license": "ISC",
   "packageManager": "pnpm@9.12.3",
