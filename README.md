@@ -26,10 +26,12 @@ A comprehensive Coda Pack for ArcGIS Services Directory integration with spatial
 Discover and catalog all available ArcGIS services from a specified directory.
 
 **Configuration:**
+
 - `baseUrl` (required): Base URL of the ArcGIS services directory
 - `maxResults` (optional): Maximum number of services to discover (default: 100)
 
 **Available Columns:**
+
 - **Service Name**: Name of the ArcGIS service
 - **Service URL**: Direct URL to the service endpoint
 - **Service Type**: Type of service (FeatureServer, MapServer, etc.)
@@ -41,6 +43,7 @@ Discover and catalog all available ArcGIS services from a specified directory.
 Dynamic sync tables are automatically created for each discovered feature service, allowing you to sync actual geographic data.
 
 **Dynamic Configuration:**
+
 - Service-specific parameters based on the selected feature service
 - Field selection and filtering options
 - Spatial extent limitations
@@ -53,17 +56,20 @@ Dynamic sync tables are automatically created for each discovered feature servic
 Execute custom queries against ArcGIS feature services with field selection and filtering.
 
 **Syntax:**
+
 ```
 QueryFeatures(serviceUrl, [whereClause], [outFields], [maxRecords])
 ```
 
 **Parameters:**
+
 - `serviceUrl` (required): URL of the ArcGIS feature service
 - `whereClause` (optional): SQL WHERE clause for filtering (default: "1=1")
 - `outFields` (optional): Comma-separated list of fields to return (default: "*")
 - `maxRecords` (optional): Maximum number of records to return (default: 1000)
 
 **Example:**
+
 ```
 QueryFeatures("https://services.arcgis.com/service/FeatureServer/0", "COUNTY='King'", "PARCEL_ID,OWNER_NAME", 500)
 ```
@@ -73,16 +79,19 @@ QueryFeatures("https://services.arcgis.com/service/FeatureServer/0", "COUNTY='Ki
 Search for all properties owned by a specific individual or entity.
 
 **Syntax:**
+
 ```
 OwnershipLookup(serviceUrl, ownerName, [exactMatch])
 ```
 
 **Parameters:**
+
 - `serviceUrl` (required): URL of the parcel or property feature service
 - `ownerName` (required): Name of the property owner to search for
 - `exactMatch` (optional): Whether to require exact name matching (default: false)
 
 **Example:**
+
 ```
 OwnershipLookup("https://services.arcgis.com/parcels/FeatureServer/0", "John Smith")
 ```
@@ -92,11 +101,13 @@ OwnershipLookup("https://services.arcgis.com/parcels/FeatureServer/0", "John Smi
 Analyze the range and distribution of numeric fields in a feature service.
 
 **Syntax:**
+
 ```
 RangeAnalysis(serviceUrl, fieldName, [whereClause])
 ```
 
 **Parameters:**
+
 - `serviceUrl` (required): URL of the ArcGIS feature service
 - `fieldName` (required): Name of the numeric field to analyze
 - `whereClause` (optional): SQL WHERE clause for filtering data
@@ -104,6 +115,7 @@ RangeAnalysis(serviceUrl, fieldName, [whereClause])
 **Returns:** Object with min, max, mean, count, and standard deviation
 
 **Example:**
+
 ```
 RangeAnalysis("https://services.arcgis.com/service/FeatureServer/0", "ASSESSED_VALUE", "COUNTY='King'")
 ```
@@ -113,11 +125,13 @@ RangeAnalysis("https://services.arcgis.com/service/FeatureServer/0", "ASSESSED_V
 Calculate the distance between two geographic points.
 
 **Syntax:**
+
 ```
 CalculateDistance(lat1, lon1, lat2, lon2, [units])
 ```
 
 **Parameters:**
+
 - `lat1` (required): Latitude of first point
 - `lon1` (required): Longitude of first point
 - `lat2` (required): Latitude of second point
@@ -125,6 +139,7 @@ CalculateDistance(lat1, lon1, lat2, lon2, [units])
 - `units` (optional): Distance units - "miles" (default), "kilometers", "feet"
 
 **Example:**
+
 ```
 CalculateDistance(47.6062, -122.3321, 47.6205, -122.3493, "miles")
 // Returns distance between Seattle downtown and Space Needle
@@ -135,15 +150,18 @@ CalculateDistance(47.6062, -122.3321, 47.6205, -122.3493, "miles")
 Discover and list all available services from an ArcGIS services directory.
 
 **Syntax:**
+
 ```
 ListAllArcGISServices(baseUrl, [serviceTypes])
 ```
 
 **Parameters:**
+
 - `baseUrl` (required): Base URL of the ArcGIS services directory
 - `serviceTypes` (optional): Array of service types to filter by (e.g., ["FeatureServer", "MapServer"])
 
 **Example:**
+
 ```
 ListAllArcGISServices("https://services.arcgis.com/directory/rest/services", ["FeatureServer"])
 ```
@@ -228,21 +246,25 @@ Leverages Turf.js and RBush for advanced spatial calculations:
 ### Common Error Scenarios
 
 **"Service URL not accessible"**
+
 - Verify the ArcGIS service URL is correct and publicly accessible
 - Check that the service is not behind authentication
 - Ensure the service endpoint returns valid JSON responses
 
 **"Invalid WHERE clause"**
+
 - Verify SQL syntax matches ArcGIS standards
 - Check field names exist in the target feature service
 - Use proper quote syntax for text values
 
 **"Rate limit exceeded"**
+
 - The pack automatically handles rate limiting
 - Large queries may take longer due to throttling
 - Consider reducing query scope or using filtering
 
 **"Spatial calculation errors"**
+
 - Verify coordinate values are within valid ranges
 - Ensure latitude/longitude values are properly formatted
 - Check that spatial reference systems are compatible
