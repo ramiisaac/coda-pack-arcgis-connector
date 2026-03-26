@@ -1,20 +1,28 @@
 import { Point } from 'geojson';
 import { ArcGISFeature, RawService, Service, ServiceFeature } from './types';
 
+function asString(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
+function asNumber(value: unknown): number | null {
+  return typeof value === 'number' ? value : null;
+}
+
 /**
  * Maps raw service data to the Service interface.
  * @param service - The raw service data.
  * @returns A Service object.
  */
 export function mapServiceData(service: RawService): Service {
+  const name = service.name ?? '';
+  const type = service.type ?? '';
+
   return {
-    serviceId: `${service.name || ''}_${service.type || ''}`.replace(
-      /\s+/g,
-      '_',
-    ),
-    name: service.name || '',
-    type: service.type || '',
-    url: service.url || '',
+    serviceId: `${name}_${type}`.replace(/\s+/g, '_'),
+    name,
+    type,
+    url: service.url ?? '',
   };
 }
 
@@ -25,19 +33,22 @@ export function mapServiceData(service: RawService): Service {
  */
 export function mapFeatureData(feature: ArcGISFeature): ServiceFeature {
   const attrs = feature.attributes;
-  let latitude = null;
-  let longitude = null;
+  let latitude: number | null = null;
+  let longitude: number | null = null;
 
   if (feature.geometry?.type === 'Point') {
-    latitude = (feature.geometry as Point).coordinates[1];
-    longitude = (feature.geometry as Point).coordinates[0];
+    const point = feature.geometry as Point;
+    longitude = point.coordinates[0];
+    latitude = point.coordinates[1];
   }
 
   return {
-    ObjectID: attrs.OBJECTID || attrs.ObjectID || null,
-    Name: attrs.NAME || attrs.Name || attrs.name || '',
+    ObjectID: asNumber(attrs.OBJECTID) ?? asNumber(attrs.ObjectID) ?? 0,
+    Name: asString(attrs.NAME) || asString(attrs.Name) || asString(attrs.name),
     Description:
-      attrs.DESCRIPTION || attrs.Description || attrs.description || '',
+      asString(attrs.DESCRIPTION) ||
+      asString(attrs.Description) ||
+      asString(attrs.description),
     Latitude: latitude,
     Longitude: longitude,
     Properties: JSON.stringify(attrs),

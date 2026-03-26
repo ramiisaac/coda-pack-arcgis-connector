@@ -36,11 +36,6 @@ export const ServiceFeatureSchema = coda.makeObjectSchema({
   displayProperty: 'Name',
   idProperty: 'ObjectID',
   featuredProperties: ['ObjectID', 'Name', 'Description'],
-  metadata: {
-    // Add any relevant metadata here
-    // For example, you can specify the primary key
-    primaryKey: 'ObjectID',
-  },
 });
 
 /**
@@ -179,7 +174,4 @@ export const GenericServiceFeatureSchema = coda.makeObjectSchema({
   },
   displayProperty: 'Name',
   idProperty: 'ObjectID',
-  metadata: {
-    primaryKey: 'ObjectID',
-  },
 });

@@ -1,17 +1,5 @@
-// Mock for @codahq/packs-sdk
+// Mock for @codahq/packs-sdk — spread real exports so ValueType, ParameterType,
+// makeParameter, etc. are available, while allowing specific overrides if needed.
 jest.mock('@codahq/packs-sdk', () => ({
-  UserVisibleError: class UserVisibleError extends Error {
-    constructor(message: string) {
-      super(message);
-      this.name = 'UserVisibleError';
-    }
-  },
-}));
-
-// Mock for @turf/turf
-jest.mock('@turf/turf', () => ({
-  point: jest.fn(),
-  distance: jest.fn(),
-  buffer: jest.fn(),
-  booleanPointInPolygon: jest.fn(),
+  ...jest.requireActual('@codahq/packs-sdk'),
 }));

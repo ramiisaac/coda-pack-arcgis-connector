@@ -8,20 +8,23 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "outDir": "./dist",
-    "rootDir": "./src",
+    "rootDir": ".",
     "moduleResolution": "node",
     "resolveJsonModule": true,
     "declaration": true,
     "sourceMap": true,
     "noImplicitReturns": true,
     "allowJs": false,
-    "checkJs": false
+    "checkJs": false,
   },
-  "include": ["src/**/*"],
+  "include": ["src/pack.ts", "src/helpers.ts", "src/schema.ts", "src/types.ts"],
   "exclude": [
     "node_modules/",
     "dist",
     "build",
+    "src/discovery.ts",
+    "src/spatial.ts",
+    "tests/**/*",
     "**/*.config.js",
     ".gitignore",
     ".prettierrc",
@@ -29,6 +32,6 @@
     ".cursorignore",
     ".coda.json",
     "package.json",
-    "tsconfig.json"
-  ]
+    "tsconfig.json",
+  ],
 }

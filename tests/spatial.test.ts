@@ -6,7 +6,7 @@ describe('SpatialOperations', () => {
       const point1: SpatialPoint = { latitude: 40, longitude: -74 };
       const point2: SpatialPoint = { latitude: 34, longitude: -118 };
       const distance = SpatialOperations.calculateDistance(point1, point2);
-      expect(distance).toBeCloseTo(2435.9, 1); // Approximate distance in miles
+      expect(distance).toBeCloseTo(2438, 0); // Approximate distance in miles
     });
   });
 

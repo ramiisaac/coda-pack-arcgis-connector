@@ -1,5 +1,6 @@
 import * as coda from '@codahq/packs-sdk';
 import { IRequestOptions, request } from '@esri/arcgis-rest-request';
+import { Point } from 'geojson';
 import { discoverServices } from './discovery';
 import {
   FeatureServiceSchema,
@@ -89,9 +90,29 @@ pack.addFormula({
   ],
   resultType: coda.ValueType.Array,
   items: GenericServiceFeatureSchema,
-  execute: async function (
-    [serviceUrl, fields = '*', where = '1=1'],
-  ): Promise<ServiceFeature[]> {
+  examples: [
+    {
+      params: [
+        'https://services6.arcgis.com/example/ArcGIS/rest/services/Parcels/FeatureServer/0',
+        'OBJECTID,NAME,DESCRIPTION',
+        'OBJECTID > 100',
+      ],
+      result: [
+        {
+          ObjectID: 101,
+          Name: 'Example Feature',
+          Description: 'Example ArcGIS feature',
+          Latitude: 47.6062,
+          Longitude: -122.3321,
+          Properties:
+            '{"OBJECTID":101,"NAME":"Example Feature","DESCRIPTION":"Example ArcGIS feature"}',
+        },
+      ],
+    },
+  ],
+  execute: async function ([serviceUrl, fields = '*', where = '1=1']): Promise<
+    ServiceFeature[]
+  > {
     return rateLimiter.add(async () => {
       const cacheKey = `query_features:${serviceUrl}:${fields}:${where}`;
       const cachedResult = cache.get(cacheKey);
@@ -102,7 +123,6 @@ pack.addFormula({
       const url = `${serviceUrl}/query`;
       const options: IRequestOptions = {
         httpMethod: 'GET',
-        url,
         params: {
           f: 'json',
           outFields: fields,
@@ -121,14 +141,34 @@ pack.addFormula({
         }
 
         const features: ServiceFeature[] = response.features.map(
-          (feature: ArcGISFeature) => ({
-            ObjectID: feature.attributes.OBJECTID,
-            Name: feature.attributes.NAME,
-            Description: feature.attributes.DESCRIPTION,
-            Latitude: feature.geometry?.y,
-            Longitude: feature.geometry?.x,
-            Properties: JSON.stringify(feature.attributes),
-          }),
+          (feature: ArcGISFeature) => {
+            let latitude: number | null = null;
+            let longitude: number | null = null;
+
+            if (feature.geometry?.type === 'Point') {
+              const point = feature.geometry as Point;
+              longitude = point.coordinates[0];
+              latitude = point.coordinates[1];
+            }
+
+            return {
+              ObjectID:
+                typeof feature.attributes.OBJECTID === 'number'
+                  ? feature.attributes.OBJECTID
+                  : 0,
+              Name:
+                typeof feature.attributes.NAME === 'string'
+                  ? feature.attributes.NAME
+                  : '',
+              Description:
+                typeof feature.attributes.DESCRIPTION === 'string'
+                  ? feature.attributes.DESCRIPTION
+                  : '',
+              Latitude: latitude,
+              Longitude: longitude,
+              Properties: JSON.stringify(feature.attributes),
+            };
+          },
         );
 
         cache.set(cacheKey, features);
@@ -200,12 +240,26 @@ pack.addFormula({
       TaxInfo: { type: coda.ValueType.String },
     },
   },
-  execute: async function (
-    [
-      ownerName,
-      serviceUrl = 'https://services6.arcgis.com/z6WYi9VRHfgwgtyW/ArcGIS/rest/services/Parcels_2024_WGS84/FeatureServer/0',
-    ],
-  ): Promise<
+  examples: [
+    {
+      params: [
+        'John Doe',
+        'https://services6.arcgis.com/example/ArcGIS/rest/services/Parcels/FeatureServer/0',
+      ],
+      result: [
+        {
+          PropertyID: 'P-1001',
+          Address: '123 Example St',
+          Owner: 'John Doe',
+          TaxInfo: '2024 Tax Record',
+        },
+      ],
+    },
+  ],
+  execute: async function ([
+    ownerName,
+    serviceUrl = 'https://services6.arcgis.com/z6WYi9VRHfgwgtyW/ArcGIS/rest/services/Parcels_2024_WGS84/FeatureServer/0',
+  ]): Promise<
     Array<{
       PropertyID: string;
       Address: string;
@@ -224,7 +278,6 @@ pack.addFormula({
       const whereClause = `OWNER_NAME LIKE '%${ownerName}%'`;
       const options: IRequestOptions = {
         httpMethod: 'GET',
-        url,
         params: {
           f: 'json',
           where: whereClause,
@@ -328,9 +381,28 @@ pack.addFormula({
   ],
   resultType: coda.ValueType.Object,
   schema: rangeAnalysisSchema,
-  execute: async function (
-    [serviceUrl, fieldName, minValue, maxValue],
-  ): Promise<{
+  examples: [
+    {
+      params: [
+        'https://services6.arcgis.com/example/ArcGIS/rest/services/Parcels/FeatureServer/0',
+        'AREA',
+        0,
+        1000,
+      ],
+      result: {
+        rangeMin: 0,
+        rangeMax: 1000,
+        count: 25,
+        percentage: 12.5,
+      },
+    },
+  ],
+  execute: async function ([
+    serviceUrl,
+    fieldName,
+    minValue,
+    maxValue,
+  ]): Promise<{
     rangeMin: number;
     rangeMax: number;
     count: number;
@@ -355,7 +427,6 @@ pack.addFormula({
       const whereClause = `${fieldName} >= ${minValue} AND ${fieldName} <= ${maxValue}`;
       const options: IRequestOptions = {
         httpMethod: 'GET',
-        url,
         params: {
           f: 'json',
           where: whereClause,

@@ -1,6 +1,6 @@
 {
   "dependencies": {
-    "@codahq/packs-sdk": "^1.11.1",
+    "@codahq/packs-sdk": "^1.13.2",
     "@esri/arcgis-rest-feature-service": "^4.1.0",
     "@esri/arcgis-rest-portal": "^4.1.0",
     "@esri/arcgis-rest-request": "^4.1.0",
@@ -15,7 +15,6 @@
     "@types/geojson": "^7946.0.13",
     "@types/jest": "^29.5.12",
     "@types/node": "^20.11.24",
-    "@types/turf": "^3.5.32",
     "@typescript-eslint/eslint-plugin": "^8.46.1",
     "@typescript-eslint/parser": "^8.46.1",
     "eslint": "^9.38.0",
@@ -29,21 +28,23 @@
   "main": "dist/pack.js",
   "name": "coda-arcgis",
   "description": "Basic ArcGIS REST Services integration for Coda - Core functionality for geographic data access and spatial analysis",
-  "author": "Rami Isaac <https://github.com/ramiisaac>",
-  "license": "ISC",
+  "author": "Rami Isaac <raisaac@icloud.com>",
+  "license": "MIT",
   "packageManager": "pnpm@9.12.3",
-  "private": true,
   "scripts": {
     "coda:create": "coda create ./src/pack.ts",
     "coda:deploy": "coda upload ./src/pack.ts",
+    "upload": "coda upload ./src/pack.ts",
     "audit": "pnpm audit",
     "audit:fix": "pnpm audit --fix",
     "build": "coda build ./src/pack.ts",
     "format": "prettier --write .",
     "lint": "eslint . --ext .ts",
     "lint:fix": "eslint . --ext .ts --fix",
+    "typecheck": "tsc --noEmit",
     "prepare": "pnpm build",
     "test": "jest",
+    "validate": "coda validate src/pack.ts",
     "security-check": "pnpm audit",
     "update-deps": "pnpm upgrade-interactive --latest",
     "clean": "rm -rf node_modules pnpm.lock dist",
@@ -51,6 +52,18 @@
   },
   "type": "commonjs",
   "version": "1.0.0",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ramiisaac/coda_arcgis"
+  },
+  "homepage": "https://github.com/ramiisaac/coda_arcgis#readme",
+  "bugs": {
+    "url": "https://github.com/ramiisaac/coda_arcgis/issues"
+  },
+  "keywords": [],
   "resolutions": {
     "minimist": "^1.2.6",
     "path-to-regexp": "^6.2.1",

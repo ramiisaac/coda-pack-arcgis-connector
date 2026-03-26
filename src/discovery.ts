@@ -1,11 +1,16 @@
 import * as coda from '@codahq/packs-sdk';
-import { PackDefinitionBuilder } from '@codahq/packs-sdk';
-import { IRequestOptions, request } from '@esri/arcgis-rest-request';
-import { GenericServiceFeatureSchema } from './schema';
-import { ArcGISFeature, RawService, Service, ServiceFeature } from './types';
+import {
+  ArcGISFeature,
+  ArcGISQueryResponse,
+  ArcGISServicesResponse,
+  RawService,
+  Service,
+  ServiceFeature,
+} from './types';
 import { Cache } from './utils/cache';
 
-const cache = new Cache<Service[]>();
+const servicesCache = new Cache<Service[]>();
+const featuresCache = new Cache<ServiceFeature[]>();
 
 /**
  * Discover all ArcGIS services from the base URL.
@@ -19,37 +24,41 @@ export async function discoverServices(
 ): Promise<Service[]> {
   const url = `${baseUrl}?f=json`;
   const cacheKey = `services:${url}`;
-  const cachedServices = cache.get(cacheKey);
+  const cachedServices = servicesCache.get(cacheKey);
 
   if (cachedServices) {
     return cachedServices;
   }
 
   try {
-    const options: IRequestOptions = {
-      httpMethod: 'GET',
-      url,
-      headers: {
-        'User-Agent': 'CodaPack/1.0',
-      },
-    };
-
-    const response = await request(url, options);
+    const response = (
+      await context.fetcher.fetch({
+        method: 'GET',
+        url,
+        headers: {
+          'User-Agent': 'CodaPack/1.0',
+        },
+        cacheTtlSecs: 300,
+      })
+    ).body as ArcGISServicesResponse;
 
     if (!response.services) {
       throw new coda.UserVisibleError('No services found in the response.');
     }
 
-    const services: Service[] = response.services.map(
-      (service: RawService) => ({
-        serviceId: `${service.name}_${service.type}`.replace(/\s+/g, '_'),
-        name: service.name,
-        type: service.type,
-        url: `${baseUrl}/${service.name}/${service.type}`,
-      }),
-    );
+    const services: Service[] = response.services.map((service: RawService) => {
+      const name = service.name ?? '';
+      const type = service.type ?? '';
 
-    cache.set(cacheKey, services);
+      return {
+        serviceId: `${name}_${type}`.replace(/\s+/g, '_'),
+        name,
+        type,
+        url: `${baseUrl}/${name}/${type}`,
+      };
+    });
+
+    servicesCache.set(cacheKey, services);
     return services;
   } catch (error: unknown) {
     const err = error as Error & {
@@ -94,46 +103,52 @@ export async function fetchFeatures(
 ): Promise<ServiceFeature[]> {
   const url = `${serviceUrl}/query`;
   const cacheKey = `features:${url}`;
-  const cachedFeatures = cache.get(cacheKey);
+  const cachedFeatures = featuresCache.get(cacheKey);
 
   if (cachedFeatures) {
     return cachedFeatures;
   }
 
-  const options: IRequestOptions = {
-    httpMethod: 'GET',
-    url,
-    params: {
-      f: 'json',
-      where: '1=1',
-      outFields: '*',
-      returnGeometry: 'true',
-    },
-    headers: {
-      'User-Agent': 'CodaPack/1.0',
-    },
-  };
-
   try {
-    const response = await request(url, options);
+    const response = (
+      await context.fetcher.fetch({
+        method: 'GET',
+        url,
+        headers: {
+          'User-Agent': 'CodaPack/1.0',
+        },
+        cacheTtlSecs: 300,
+        isBinaryResponse: false,
+      })
+    ).body as ArcGISQueryResponse;
+
     if (!response.features) {
       throw new coda.UserVisibleError('No features found in the response.');
     }
 
     const features: ServiceFeature[] = response.features.map(
       (feature: ArcGISFeature) => {
-        let latitude = null;
-        let longitude = null;
+        let latitude: number | null = null;
+        let longitude: number | null = null;
 
-        if (feature.geometry.type === 'Point') {
+        if (feature.geometry?.type === 'Point') {
           longitude = feature.geometry.coordinates[0];
           latitude = feature.geometry.coordinates[1];
         }
 
         return {
-          ObjectID: feature.attributes.OBJECTID,
-          Name: feature.attributes.NAME,
-          Description: feature.attributes.DESCRIPTION,
+          ObjectID:
+            typeof feature.attributes.OBJECTID === 'number'
+              ? feature.attributes.OBJECTID
+              : 0,
+          Name:
+            typeof feature.attributes.NAME === 'string'
+              ? feature.attributes.NAME
+              : '',
+          Description:
+            typeof feature.attributes.DESCRIPTION === 'string'
+              ? feature.attributes.DESCRIPTION
+              : '',
           Latitude: latitude,
           Longitude: longitude,
           Properties: JSON.stringify(feature.attributes),
@@ -141,7 +156,7 @@ export async function fetchFeatures(
       },
     );
 
-    cache.set(cacheKey, features);
+    featuresCache.set(cacheKey, features);
     return features;
   } catch (error: unknown) {
     const err = error as Error & {
@@ -175,128 +190,13 @@ export async function fetchFeatures(
 }
 
 /**
- * Creates dynamic sync tables for each discovered ArcGIS service.
- * @param pack - Coda Pack Definition Builder.
- * @param context - Coda Execution Context.
- * @param baseUrl - Base URL of the ArcGIS REST Services Directory.
+ * Placeholder for dynamic sync table creation.
+ * Kept exported so existing imports continue to work, but no tables are added.
  */
 export async function createDynamicSyncTables(
-  pack: PackDefinitionBuilder,
-  context: coda.ExecutionContext,
-  baseUrl: string,
+  _pack: unknown,
+  _context: coda.ExecutionContext,
+  _baseUrl: string,
 ): Promise<void> {
-  const services = await discoverServices(context, baseUrl);
-
-  for (const service of services) {
-    const syncTableName = `${service.name.replace(/\s+/g, '')}Features`;
-    const syncTableDescription = `Syncs features from the ${service.name} service.`;
-
-    pack.addDynamicSyncTable({
-      name: syncTableName,
-      description: syncTableDescription,
-      identityName: 'ServiceFeature',
-      schema: GenericServiceFeatureSchema,
-      formula: {
-        name: `Sync${syncTableName}`,
-        description: syncTableDescription,
-        parameters: [
-          coda.makeParameter({
-            type: coda.ParameterType.String,
-            name: 'serviceUrl',
-            description: 'URL of the ArcGIS service.',
-          }),
-        ],
-        execute: async function (
-          [serviceUrl],
-          context,
-        ): Promise<{ result: ServiceFeature[] }> {
-          const features = await fetchFeatures(context, serviceUrl);
-          return { result: features };
-        },
-        listDynamicUrls: async function (
-          context: coda.ExecutionContext,
-          search: string,
-        ) {
-          const services = await discoverServices(context, baseUrl);
-          return services
-            .filter((service) =>
-              service.name.toLowerCase().includes(search.toLowerCase()),
-            )
-            .map((service) => ({
-              display: service.name,
-              value: service.url,
-            }));
-        },
-        getSchema: async function (
-          context: coda.ExecutionContext,
-          formulaContext: { sync: { serviceUrl: string } },
-        ) {
-          const serviceUrl = formulaContext.sync.serviceUrl;
-          const metadataUrl = `${serviceUrl}?f=json`;
-
-          const options: IRequestOptions = {
-            httpMethod: 'GET',
-            url: metadataUrl,
-            headers: {
-              'User-Agent': 'CodaPack/1.0',
-            },
-          };
-
-          try {
-            const response = await request(metadataUrl, options);
-            if (!response.fields) {
-              throw new coda.UserVisibleError(
-                'No fields found in the service metadata.',
-              );
-            }
-
-            interface FieldDefinition {
-              type: string;
-              name: string;
-              alias?: string;
-            }
-
-            const properties: { [key: string]: coda.Schema } = {};
-            response.fields.forEach((field: FieldDefinition) => {
-              let fieldType: coda.ValueType;
-              switch (field.type) {
-                case 'esriFieldTypeOID':
-                case 'esriFieldTypeInteger':
-                case 'esriFieldTypeSmallInteger':
-                case 'esriFieldTypeDouble':
-                case 'esriFieldTypeSingle':
-                  fieldType = coda.ValueType.Number;
-                  break;
-                case 'esriFieldTypeString':
-                case 'esriFieldTypeDate':
-                  fieldType = coda.ValueType.String;
-                  break;
-                case 'esriFieldTypeGeometry':
-                  fieldType = coda.ValueType.Object;
-                  break;
-                default:
-                  fieldType = coda.ValueType.String;
-              }
-
-              properties[field.name] = {
-                type: fieldType,
-                description: field.alias || field.name,
-              };
-            });
-
-            return coda.makeObjectSchema({
-              properties,
-              displayProperty: response.displayField || 'OBJECTID',
-              idProperty: 'OBJECTID',
-            });
-          } catch (error: unknown) {
-            const err = error as Error;
-            throw new coda.UserVisibleError(
-              `Error fetching service metadata: ${err.message || String(error)}`,
-            );
-          }
-        },
-      },
-    });
-  }
+  return;
 }

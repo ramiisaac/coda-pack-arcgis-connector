@@ -1,4 +1,4 @@
-import { Feature, Geometry } from 'geojson';
+import { Feature, Geometry, GeoJsonProperties } from 'geojson';
 
 /**
  * Represents an ArcGIS Service
@@ -34,9 +34,33 @@ export interface RawService {
 /**
  * Represents a Feature from ArcGIS
  */
-export interface ArcGISFeature extends Feature {
+export interface ArcGISFeature
+  extends Omit<Feature<Geometry | null, GeoJsonProperties>, 'properties'> {
   attributes: Record<string, unknown>;
-  geometry: Geometry;
+  geometry: Geometry | null;
+}
+
+export interface ArcGISField {
+  name: string;
+  type: string;
+  alias?: string;
+}
+
+export interface ArcGISErrorResponse {
+  error?: {
+    message?: string;
+  };
+}
+
+export interface ArcGISQueryResponse extends ArcGISErrorResponse {
+  features?: ArcGISFeature[];
+  fields?: ArcGISField[];
+  displayField?: string;
+  count?: number;
+}
+
+export interface ArcGISServicesResponse extends ArcGISErrorResponse {
+  services?: RawService[];
 }
 
 /**
