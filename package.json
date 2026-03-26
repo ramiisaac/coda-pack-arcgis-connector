@@ -48,7 +48,11 @@
     "security-check": "pnpm audit",
     "update-deps": "pnpm upgrade-interactive --latest",
     "clean": "rm -rf node_modules pnpm.lock dist",
-    "reinstall": "pnpm clean && pnpm install"
+    "reinstall": "pnpm clean && pnpm install",
+    "coda:build": "coda build src/pack.ts",
+    "coda:upload": "coda upload src/pack.ts",
+    "coda:release": "coda release src/pack.ts",
+    "coda:validate": "coda validate src/pack.ts"
   },
   "type": "commonjs",
   "version": "1.0.0",
