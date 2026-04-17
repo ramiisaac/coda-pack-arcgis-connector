@@ -128,8 +128,8 @@ export async function fetchFeatures(
 
     const features: ServiceFeature[] = response.features.map(
       (feature: ArcGISFeature) => {
-        let latitude: number | null = null;
-        let longitude: number | null = null;
+        let latitude: number | undefined;
+        let longitude: number | undefined;
 
         if (feature.geometry?.type === 'Point') {
           longitude = feature.geometry.coordinates[0];

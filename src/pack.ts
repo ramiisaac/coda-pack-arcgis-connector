@@ -7,7 +7,7 @@ import {
   GenericServiceFeatureSchema,
   rangeAnalysisSchema,
 } from './schema';
-import { Service, ServiceFeature, ArcGISFeature } from './types';
+import { Service, ServiceFeature, ArcGISFeature, RangeAnalysis } from './types';
 import { Cache } from './utils/cache';
 import { RateLimiter } from './utils/rateLimiter';
 import { SpatialOperations } from './spatial';
@@ -21,7 +21,51 @@ pack.addNetworkDomain('arcgis.com');
 const rateLimiter = new RateLimiter(5);
 
 // Set up caching (5 minutes)
-const cache = new Cache<ServiceFeature[]>(300000);
+const featureCache = new Cache<ServiceFeature[]>(300000);
+const ownershipCache = new Cache<
+  Array<{
+    PropertyID: string;
+    Address: string;
+    Owner: string;
+    TaxInfo: string;
+  }>
+>(300000);
+const rangeAnalysisCache = new Cache<RangeAnalysis>(300000);
+
+function requireNonEmptyString(value: string, label: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    throw new coda.UserVisibleError(`${label} is required.`);
+  }
+  return trimmed;
+}
+
+function requireCoordinate(
+  value: number,
+  label: string,
+  min: number,
+  max: number,
+): number {
+  if (!Number.isFinite(value) || value < min || value > max) {
+    throw new coda.UserVisibleError(
+      `${label} must be between ${min} and ${max}.`,
+    );
+  }
+  return value;
+}
+
+function serializeAttributes(
+  attributes: Record<string, unknown> | null | undefined,
+): string {
+  if (!attributes || typeof attributes !== 'object') {
+    return '{}';
+  }
+  return JSON.stringify(attributes);
+}
+
+function escapeArcGisSqlString(value: string): string {
+  return value.replace(/'/g, "''");
+}
 
 /**
  * Sync Table: AvailableServices
@@ -114,19 +158,25 @@ pack.addFormula({
     ServiceFeature[]
   > {
     return rateLimiter.add(async () => {
-      const cacheKey = `query_features:${serviceUrl}:${fields}:${where}`;
-      const cachedResult = cache.get(cacheKey);
+      const normalizedServiceUrl = requireNonEmptyString(
+        serviceUrl,
+        'Service URL',
+      );
+      const normalizedFields = fields.trim() || '*';
+      const normalizedWhere = where.trim() || '1=1';
+      const cacheKey = `query_features:${normalizedServiceUrl}:${normalizedFields}:${normalizedWhere}`;
+      const cachedResult = featureCache.get(cacheKey);
       if (cachedResult) {
         return cachedResult;
       }
 
-      const url = `${serviceUrl}/query`;
+      const url = `${normalizedServiceUrl}/query`;
       const options: IRequestOptions = {
         httpMethod: 'GET',
         params: {
           f: 'json',
-          outFields: fields,
-          where: where,
+          outFields: normalizedFields,
+          where: normalizedWhere,
           returnGeometry: 'true',
         },
         headers: {
@@ -142,8 +192,8 @@ pack.addFormula({
 
         const features: ServiceFeature[] = response.features.map(
           (feature: ArcGISFeature) => {
-            let latitude: number | null = null;
-            let longitude: number | null = null;
+            let latitude: number | undefined;
+            let longitude: number | undefined;
 
             if (feature.geometry?.type === 'Point') {
               const point = feature.geometry as Point;
@@ -166,12 +216,12 @@ pack.addFormula({
                   : '',
               Latitude: latitude,
               Longitude: longitude,
-              Properties: JSON.stringify(feature.attributes),
+              Properties: serializeAttributes(feature.attributes),
             };
           },
         );
 
-        cache.set(cacheKey, features);
+        featureCache.set(cacheKey, features);
         return features;
       } catch (error: unknown) {
         const err = error as Error & {
@@ -268,14 +318,19 @@ pack.addFormula({
     }>
   > {
     return rateLimiter.add(async () => {
-      const cacheKey = `ownership_lookup:${ownerName}:${serviceUrl}`;
-      const cachedResult = cache.get(cacheKey);
+      const normalizedOwnerName = requireNonEmptyString(ownerName, 'Owner name');
+      const normalizedServiceUrl = requireNonEmptyString(
+        serviceUrl,
+        'Service URL',
+      );
+      const cacheKey = `ownership_lookup:${normalizedOwnerName}:${normalizedServiceUrl}`;
+      const cachedResult = ownershipCache.get(cacheKey);
       if (cachedResult) {
         return cachedResult;
       }
 
-      const url = `${serviceUrl}/query`;
-      const whereClause = `OWNER_NAME LIKE '%${ownerName}%'`;
+      const url = `${normalizedServiceUrl}/query`;
+      const whereClause = `OWNER_NAME LIKE '%${escapeArcGisSqlString(normalizedOwnerName)}%'`;
       const options: IRequestOptions = {
         httpMethod: 'GET',
         params: {
@@ -311,7 +366,7 @@ pack.addFormula({
           TaxInfo: feature.attributes.TAX_INFO,
         }));
 
-        cache.set(cacheKey, result);
+        ownershipCache.set(cacheKey, result);
         return result;
       } catch (error: unknown) {
         const err = error as Error & {
@@ -409,28 +464,35 @@ pack.addFormula({
     percentage: number;
   }> {
     return rateLimiter.add(async () => {
-      const cacheKey = `range_analysis:${serviceUrl}:${fieldName}:${minValue}:${maxValue}`;
-      const cachedResult = cache.get(cacheKey);
-      if (cachedResult && cachedResult.length > 0) {
-        // Return the first result from cache if it's a range analysis result
-        const result = cachedResult[0] as unknown as {
-          rangeMin: number;
-          rangeMax: number;
-          count: number;
-          percentage: number;
-        };
-        return result;
+      const normalizedServiceUrl = requireNonEmptyString(
+        serviceUrl,
+        'Service URL',
+      );
+      const normalizedFieldName = requireNonEmptyString(fieldName, 'Field name');
+      if (!Number.isFinite(minValue) || !Number.isFinite(maxValue)) {
+        throw new coda.UserVisibleError('Range values must be valid numbers.');
+      }
+      if (minValue > maxValue) {
+        throw new coda.UserVisibleError(
+          'Minimum value cannot be greater than maximum value.',
+        );
+      }
+
+      const cacheKey = `range_analysis:${normalizedServiceUrl}:${normalizedFieldName}:${minValue}:${maxValue}`;
+      const cachedResult = rangeAnalysisCache.get(cacheKey);
+      if (cachedResult) {
+        return cachedResult;
       }
 
       // Query for features in the range
-      const url = `${serviceUrl}/query`;
-      const whereClause = `${fieldName} >= ${minValue} AND ${fieldName} <= ${maxValue}`;
+      const url = `${normalizedServiceUrl}/query`;
+      const whereClause = `${normalizedFieldName} >= ${minValue} AND ${normalizedFieldName} <= ${maxValue}`;
       const options: IRequestOptions = {
         httpMethod: 'GET',
         params: {
           f: 'json',
           where: whereClause,
-          outFields: fieldName,
+          outFields: normalizedFieldName,
           returnGeometry: 'false',
           returnCountOnly: 'true',
         },
@@ -462,7 +524,7 @@ pack.addFormula({
         };
 
         // Cache the result by converting to the expected format
-        cache.set(cacheKey, [result as unknown as ServiceFeature]);
+        rangeAnalysisCache.set(cacheKey, result);
         return result;
       } catch (error: unknown) {
         const err = error as Error;
@@ -509,8 +571,14 @@ pack.addFormula({
   ],
   resultType: coda.ValueType.Number,
   execute: async function ([lat1, lon1, lat2, lon2]): Promise<number> {
-    const point1 = { latitude: lat1, longitude: lon1 };
-    const point2 = { latitude: lat2, longitude: lon2 };
+    const point1 = {
+      latitude: requireCoordinate(lat1, 'Latitude 1', -90, 90),
+      longitude: requireCoordinate(lon1, 'Longitude 1', -180, 180),
+    };
+    const point2 = {
+      latitude: requireCoordinate(lat2, 'Latitude 2', -90, 90),
+      longitude: requireCoordinate(lon2, 'Longitude 2', -180, 180),
+    };
     return SpatialOperations.calculateDistance(point1, point2);
   },
 });
@@ -541,7 +609,10 @@ pack.addFormula({
     ],
     context: coda.ExecutionContext,
   ): Promise<Service[]> {
-    return await discoverServices(context, baseUrl);
+    return await discoverServices(
+      context,
+      requireNonEmptyString(baseUrl, 'Base URL'),
+    );
   },
 });
 

@@ -119,6 +119,10 @@ pnpm run upload
 - Source: https://github.com/ramiisaac/coda_arcgis
 - Issue tracking: https://github.com/ramiisaac/coda_arcgis/issues
 
+## License
+
+[MIT](LICENSE). Copyright (c) 2026 Rami Isaac.
+
 ## Author
 
 Author: Rami Isaac <https://github.com/ramiisaac>

@@ -33,8 +33,8 @@ export function mapServiceData(service: RawService): Service {
  */
 export function mapFeatureData(feature: ArcGISFeature): ServiceFeature {
   const attrs = feature.attributes;
-  let latitude: number | null = null;
-  let longitude: number | null = null;
+  let latitude: number | undefined;
+  let longitude: number | undefined;
 
   if (feature.geometry?.type === 'Point') {
     const point = feature.geometry as Point;

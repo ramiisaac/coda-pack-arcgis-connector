@@ -17,8 +17,8 @@ export interface ServiceFeature {
   ObjectID: number;
   Name: string;
   Description: string;
-  Latitude: number | null;
-  Longitude: number | null;
+  Latitude?: number;
+  Longitude?: number;
   Properties: string;
 }
 

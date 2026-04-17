@@ -28,9 +28,8 @@ export const ServiceFeatureSchema = coda.makeObjectSchema({
       description: 'Longitude coordinate.',
     },
     Properties: {
-      type: coda.ValueType.Object,
-      description: 'Additional properties in JSON format.',
-      properties: {},
+      type: coda.ValueType.String,
+      description: 'Additional properties serialized as JSON.',
     },
   },
   displayProperty: 'Name',
@@ -166,12 +165,24 @@ export const GenericServiceFeatureSchema = coda.makeObjectSchema({
       type: coda.ValueType.String,
       description: 'Name of the feature.',
     },
+    Description: {
+      type: coda.ValueType.String,
+      description: 'Description of the feature.',
+    },
+    Latitude: {
+      type: coda.ValueType.Number,
+      description: 'Latitude coordinate.',
+    },
+    Longitude: {
+      type: coda.ValueType.Number,
+      description: 'Longitude coordinate.',
+    },
     Properties: {
-      type: coda.ValueType.Object,
-      description: 'Additional properties from the service.',
-      properties: {}, // Allow any structure
+      type: coda.ValueType.String,
+      description: 'Additional properties serialized as JSON.',
     },
   },
   displayProperty: 'Name',
   idProperty: 'ObjectID',
+  featuredProperties: ['ObjectID', 'Name', 'Description'],
 });
