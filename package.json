@@ -42,7 +42,7 @@
     "coda:build": "coda build src/pack.ts",
     "coda:validate": "coda validate src/pack.ts",
     "coda:upload": "coda upload src/pack.ts",
-    "coda:release": "coda release src/pack.ts",
+    "coda:release": "coda release src/pack.ts 6 -n \"Portfolio polish and release\"",
     "coda:create": "coda create ./src/pack.ts",
     "coda:deploy": "coda upload ./src/pack.ts",
     "audit": "pnpm audit",
