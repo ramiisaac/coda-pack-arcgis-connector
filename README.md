@@ -1,118 +1,82 @@
 # ArcGIS
 
-Basic ArcGIS REST Services integration for Coda - Core functionality for geographic data access and spatial analysis
+ArcGIS is a Coda pack that provides core integration with public ArcGIS REST Services for geographic data access and lightweight spatial analysis. It exposes service discovery, attribute queries, ownership lookups, range analysis, and distance calculations as Coda formulas and a sync table.
 
-## Status
+## Overview
 
-This repository should be treated as an implementation under active maintenance.
-
-Validate the current formulas, outputs, and integrations before relying on the pack for operational or production-facing workflows.
+- Purpose: Query ArcGIS REST feature services from inside Coda and run small spatial computations on the results.
+- Inputs: ArcGIS REST service URLs, SQL `WHERE` clauses, field names, and geographic coordinates.
+- Outputs: Service catalogs, feature attributes as objects, range/statistic summaries, and distances in miles.
+- Audience: Coda makers who consume open ArcGIS feature services and want to keep query, lookup, and analysis logic inside their docs.
 
 ## Requirements
 
-- A Coda account with permission to install and use packs
-- Any credentials required by the specific formulas or integrations you use
-- Review of formula behavior before using outputs in production or customer-facing workflows
+- A Coda account with permission to install Packs.
+- Access to one or more public (or otherwise reachable) ArcGIS REST Services Directory endpoints, for example `https://services6.arcgis.com/<org>/ArcGIS/rest/services`.
+- Network access from Coda to the `arcgis.com` domain (declared via `pack.addNetworkDomain('arcgis.com')`).
+- Familiarity with ArcGIS feature service URLs (`.../FeatureServer/<layerId>` or `.../MapServer/<layerId>`) and basic SQL `WHERE` syntax.
 
-## What this pack does
+## Installation
 
-This pack is intended to support tasks such as:
+1. Install the **ArcGIS** pack into your Coda doc from the Pack Gallery or by uploading from this repository.
+2. No account connection prompt appears — the pack uses unauthenticated public endpoints.
+3. Add the **AvailableServices** sync table to discover services, or call any of the formulas (`QueryFeatures`, `OwnershipLookup`, `RangeAnalysis`, `CalculateDistance`, `ListAllArcGISServices`) directly in a formula or column.
 
-- domain-specific calculations and transformations
-- structured workflows inside Coda
-- automation or integration tasks related to the pack's data sources
-- analysis and operational support relevant to the pack's scope
+## Authentication
 
-## What this pack does not do
+No authentication required. The pack only declares `arcgis.com` as a network domain and calls public ArcGIS REST endpoints; if a target endpoint is private, requests will fail with the underlying ArcGIS error.
 
-This pack does not:
+## Formulas
 
-- replace a full production system for the broader domain
-- provide legal, tax, compliance, or policy advice
-- guarantee correctness for every external rule set or edge case
-- eliminate the need to independently validate important outputs
-- guarantee production readiness without testing the current code and formulas
+| Name | Type | Description | Inputs | Returns |
+| --- | --- | --- | --- | --- |
+| `QueryFeatures` | Formula | Queries features from an ArcGIS feature/map layer with field selection and `WHERE` filtering. | `serviceUrl`, optional `fields`, optional `where` | Array of feature attribute objects |
+| `OwnershipLookup` | Formula | Looks up property ownership records for a given owner name on an ArcGIS property service. | `ownerName`, `serviceUrl` | Array of `{ PropertyID, Address, Owner, TaxInfo }` objects |
+| `RangeAnalysis` | Formula | Analyzes the distribution of a numeric field within a min/max range. | `serviceUrl`, `fieldName`, `minValue`, `maxValue` | Range analysis object (counts and bucketed stats) |
+| `CalculateDistance` | Formula | Computes the great-circle distance between two coordinates in miles. | `lat1`, `lon1`, `lat2`, `lon2` | Number (miles) |
+| `ListAllArcGISServices` | Formula | Lists all services discovered from an ArcGIS REST Services Directory base URL. | `baseUrl` | Array of service descriptors |
 
-## Architecture
+## Tables
 
-The repository should keep pack-facing code and supporting domain logic separated when the pack is large enough to justify it.
+### `AvailableServices`
 
-### Library layer
+Lists every service discovered under the supplied ArcGIS REST Services Directory base URL. The sync resolves the directory, walks folder/service entries, and emits one row per service keyed by `serviceId`. The default `baseUrl` is `https://services6.arcgis.com/z6WYi9VRHfgwgtyW/ArcGIS/rest/services`; override it to point at any other directory. Sync model: full re-fetch on every sync (no incremental cursor); results are cached in-process for ~5 minutes to avoid hammering the directory during a single execution.
 
-The library layer contains shared domain logic, utilities, calculations, or adapters.
+## Example usage
 
-### Pack layer
+### Filter parcels and compute distances
 
-The pack layer contains the Coda-facing implementation, including pack registration, schemas, formulas, sync tables, actions, and helper code used by the pack surface.
-
-## Typical use cases
-
-Examples of intended use include:
-
-- internal operational workflows in Coda
-- domain-specific calculations or analysis
-- document automation and data enrichment
-- structured use of external APIs or datasets inside Coda
+1. Add the **AvailableServices** sync table and point it at your county's ArcGIS REST directory to find the service URL you need (for example a parcel `FeatureServer/0`).
+2. In a separate column, call `QueryFeatures("https://.../FeatureServer/0", "PIN,Address,Acres", "Acres > 1")` to pull all parcels larger than one acre.
+3. Add a column that calls `CalculateDistance(thisRow.lat, thisRow.lon, 47.6062, -122.3321)` to compute each parcel's distance to a reference point in miles.
+4. Use `RangeAnalysis` on a numeric field (for example `Acres`) to bucket parcels into a value range and inspect the distribution.
 
 ## Limitations
 
-- Outputs depend on the correctness and completeness of the inputs
-- External APIs, schemas, or source systems may change over time
-- Some scenarios may require assumptions that are not enforced by the pack
-- Results should be reviewed before they are used in high-stakes workflows
+- Only public/unauthenticated ArcGIS endpoints are supported; the pack does not negotiate ArcGIS tokens or OAuth.
+- `QueryFeatures` returns attribute fields only; geometry is not projected into the result by default.
+- Result sets are bounded by the underlying service's `maxRecordCount`. The pack does not perform server-side pagination across that limit.
+- In-memory caches (features, ownership lookups, range analysis) live for ~5 minutes per execution context and are not shared across pack executions.
+- The rate limiter caps outgoing requests at ~5 per second; very large parallel batches may queue.
 
-## Development
+## Troubleshooting
 
-Install dependencies:
-
-```bash
-pnpm install
-```
-
-Build the project:
-
-```bash
-pnpm run build
-```
-
-Run tests:
-
-```bash
-pnpm run test
-```
-
-Run linting:
-
-```bash
-pnpm run lint
-```
-
-Run type checking:
-
-```bash
-pnpm run typecheck
-```
-
-Format files:
-
-```bash
-pnpm run format
-```
-
-Upload the pack:
-
-```bash
-pnpm run upload
-```
+| Problem | Likely cause | Resolution |
+| --- | --- | --- |
+| Empty result from `QueryFeatures` | `WHERE` clause did not match any features, or the service URL points at a folder rather than a layer | Verify the URL ends in `/FeatureServer/<id>` or `/MapServer/<id>`, and test the `WHERE` clause against the service in a browser |
+| `serviceUrl is required` or similar `UserVisibleError` | A required string parameter was empty or whitespace | Re-check the formula inputs; the pack rejects empty strings up front |
+| `AvailableServices` sync returns nothing | The base URL is not an ArcGIS REST Services Directory or the directory is empty | Confirm the URL responds with `?f=pjson` JSON and lists services/folders |
+| Slow or stalled formulas | Per-execution rate limit (5 req/s) is queuing many calls | Reduce parallel formula calls or split work across multiple cells |
+| `RangeAnalysis` returns zero counts | `minValue`/`maxValue` exclude all records, or the field is non-numeric on the service | Check the field type via `QueryFeatures` and adjust the range |
 
 ## Development notes
 
-- Entry point: `src/pack.ts`
-- Build: `pnpm run build`
-- Lint: `pnpm run lint`
-- Typecheck: `pnpm run typecheck`
-- Test: `pnpm run test` (jest)
-- Upload: `pnpm run upload`
+- Entry point: `src/pack.ts`.
+- Validate: `pnpm coda:validate`.
+- Build: `pnpm coda:build` (or `pnpm build`).
+- Upload: `pnpm coda:upload`; release with `pnpm coda:release`.
+- Tests: `pnpm test` (Jest — pre-existing; new packs in this workspace default to Mocha).
+- Lint / typecheck / format: `pnpm lint`, `pnpm typecheck`, `pnpm format`.
 
 ## Repository
 
@@ -121,10 +85,8 @@ pnpm run upload
 
 ## License
 
-[MIT](LICENSE). Copyright (c) 2026 Rami Isaac.
+MIT — see [LICENSE](LICENSE).
 
 ## Author
 
-Author: Rami Isaac <https://github.com/ramiisaac>
-
-Last Edited: 2026-03-26
+Rami Isaac <raisaac@icloud.com> — https://github.com/ramiisaac
