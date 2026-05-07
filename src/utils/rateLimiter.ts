@@ -57,8 +57,9 @@ export class RateLimiter {
     this.lastExecuted = now;
     try {
       await fn();
-    } catch (error) {
-      console.error(`RateLimiter encountered an error: ${error}`);
+    } catch {
+      // Swallow errors so a single failed task does not stall the queue;
+      // callers are responsible for handling errors inside their own fn.
     }
     this.activeCount--;
     this.next();
