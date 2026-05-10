@@ -28,7 +28,7 @@
     "lint-staged": "^15.2.10"
   },
   "main": "src/pack.ts",
-  "name": "coda-arcgis",
+  "name": "coda-arcgis-connector",
   "description": "Basic ArcGIS REST Services integration for Coda - Core functionality for geographic data access and spatial analysis",
   "author": "Rami Isaac <raisaac@icloud.com>",
   "license": "MIT",
@@ -61,11 +61,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/ramiisaac/coda_arcgis"
+    "url": "https://github.com/ramiisaac/coda_arcgis-connector.git"
   },
-  "homepage": "https://github.com/ramiisaac/coda_arcgis#readme",
+  "homepage": "https://github.com/ramiisaac/coda_arcgis-connector#readme",
   "bugs": {
-    "url": "https://github.com/ramiisaac/coda_arcgis/issues"
+    "url": "https://github.com/ramiisaac/coda_arcgis-connector/issues"
   },
   "keywords": [
     "coda",
