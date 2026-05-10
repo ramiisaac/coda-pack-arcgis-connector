@@ -80,8 +80,8 @@ Lists every service discovered under the supplied ArcGIS REST Services Directory
 
 ## Repository
 
-- Source: https://github.com/ramiisaac/coda_arcgis-connector
-- Issue tracking: https://github.com/ramiisaac/coda_arcgis-connector/issues
+- Source: https://github.com/ramiisaac/coda-pack-arcgis-connector
+- Issue tracking: https://github.com/ramiisaac/coda-pack-arcgis-connector/issues
 
 ## License
 
