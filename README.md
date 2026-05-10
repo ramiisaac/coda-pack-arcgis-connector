@@ -19,7 +19,7 @@ ArcGIS Connector is a Coda pack that provides core integration with public ArcGI
 ## Installation
 
 1. Install the **ArcGIS Connector** pack into your Coda doc from the Pack Gallery or by uploading from this repository.
-2. No account connection prompt appears — the pack uses unauthenticated public endpoints.
+2. No account connection prompt appears -- the pack uses unauthenticated public endpoints.
 3. Add the **AvailableServices** sync table to discover services, or call any of the formulas (`QueryFeatures`, `OwnershipLookup`, `RangeAnalysis`, `CalculateDistance`, `ListAllArcGISServices`) directly in a formula or column.
 
 ## Authentication
@@ -75,7 +75,7 @@ Lists every service discovered under the supplied ArcGIS REST Services Directory
 - Validate: `pnpm coda:validate`.
 - Build: `pnpm coda:build` (or `pnpm build`).
 - Upload: `pnpm coda:upload`; release with `pnpm coda:release`.
-- Tests: `pnpm test` (Jest — pre-existing; new packs in this workspace default to Mocha).
+- Tests: `pnpm test` (Jest -- pre-existing; new packs in this workspace default to Mocha).
 - Lint / typecheck / format: `pnpm lint`, `pnpm typecheck`, `pnpm format`.
 
 ## Repository
@@ -85,8 +85,8 @@ Lists every service discovered under the supplied ArcGIS REST Services Directory
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT -- see [LICENSE](LICENSE).
 
 ## Author
 
-Rami Isaac <raisaac@icloud.com> — https://github.com/ramiisaac
+Rami Isaac <raisaac@icloud.com> -- https://github.com/ramiisaac
