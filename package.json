@@ -29,7 +29,7 @@
   },
   "main": "src/pack.ts",
   "name": "coda-arcgis-connector",
-  "description": "Basic ArcGIS REST Services integration for Coda - Core functionality for geographic data access and spatial analysis",
+  "description": "ArcGIS Connector pack for Coda - core ArcGIS REST Services integration for geographic data access and spatial analysis",
   "author": "Rami Isaac <raisaac@icloud.com>",
   "license": "MIT",
   "packageManager": "pnpm@9.12.3",

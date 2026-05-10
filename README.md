@@ -1,6 +1,6 @@
-# ArcGIS
+# ArcGIS Connector
 
-ArcGIS is a Coda pack that provides core integration with public ArcGIS REST Services for geographic data access and lightweight spatial analysis. It exposes service discovery, attribute queries, ownership lookups, range analysis, and distance calculations as Coda formulas and a sync table.
+ArcGIS Connector is a Coda pack that provides core integration with public ArcGIS REST Services for geographic data access and lightweight spatial analysis. It exposes service discovery, attribute queries, ownership lookups, range analysis, and distance calculations as Coda formulas and a sync table.
 
 ## Overview
 
@@ -18,7 +18,7 @@ ArcGIS is a Coda pack that provides core integration with public ArcGIS REST Ser
 
 ## Installation
 
-1. Install the **ArcGIS** pack into your Coda doc from the Pack Gallery or by uploading from this repository.
+1. Install the **ArcGIS Connector** pack into your Coda doc from the Pack Gallery or by uploading from this repository.
 2. No account connection prompt appears — the pack uses unauthenticated public endpoints.
 3. Add the **AvailableServices** sync table to discover services, or call any of the formulas (`QueryFeatures`, `OwnershipLookup`, `RangeAnalysis`, `CalculateDistance`, `ListAllArcGISServices`) directly in a formula or column.
 
